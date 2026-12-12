@@ -171,7 +171,8 @@ ordinary bind mounts, and a plain build.
 
 ## Credits & license
 
-Hermes Music is by the Hermes authors — see the
+
+ — see the
 [app store repo](https://github.com/Urmomnumber1/hermes-umbrel-store) and
 [this fork](https://github.com/Alobinae/hermes-umbrel-store). This packaging is distributed under
 the **GNU GPL v3** (see [LICENSE](LICENSE)), matching the app it runs.
