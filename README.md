@@ -2,9 +2,9 @@
 
 [![Docker image](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml)
 
-A song request page that connects to sour player. Anyone on the network/tailscale types a song, album or artist, and
-Hermes identifies it, downloads it with `yt-dlp` and drops it into your music folder, so Navidrome,
-Jellyfin, etc picks it up.
+A song request page that connects to Sour Player. Anyone on the network or Tailscale types a song,
+album or artist, and Hermes identifies it, downloads it with `yt-dlp` and drops it into your music
+folder, so Navidrome, Jellyfin and similar servers pick it up.
 
 This repository runs the [Umbrel Hermes Music app](https://github.com/Urmomnumber1/hermes-umbrel-store)
 as a plain Docker container — **no umbrelOS required**. The image contains only the app; `ffmpeg`,
@@ -14,14 +14,18 @@ as a plain Docker container — **no umbrelOS required**. The image contains onl
 
 ```bash
 git clone https://github.com/gadgetgab3/Hermes-Music.git
-cd hermes-music
+cd Hermes-Music
 
-cp .env.example .env      # set MUSIC_DIR to your library, then HERMES_IMAGE
+cp .env.example .env      # set MUSIC_DIR to your library
 docker compose up -d
 docker compose logs -f    # wait for "Hermes Music on 3000"
 ```
 
 Open <http://localhost:3340>, go to **Config**, pick a model, set a PIN.
+
+The clone directory is `Hermes-Music` (repo name), so `cd hermes-music` won't work. `MUSIC_DIR`
+defaults to `./music` inside the checkout, so the stack comes up either way — point it at your real
+library before requesting songs, or they land in the local folder.
 
 ### Without compose
 
