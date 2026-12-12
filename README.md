@@ -23,6 +23,11 @@ docker compose logs -f    # wait for "Hermes Music on 3000"
 
 Open <http://localhost:3340>, go to **Config**, pick a model, set a PIN.
 
+> **Ports: 3340 on the host, 3000 inside the container.** The app always listens on 3000 *inside*
+> its container; `3340:3000` publishes that as 3340 on your machine, so `http://localhost:3000`
+> will not answer. Point your browser and Sour Player at `http://<host-ip>:3340`. To serve it on
+> 3000 instead, set `HERMES_PORT=3000` in `.env`.
+
 The clone directory is `Hermes-Music` (repo name), so `cd hermes-music` won't work. `MUSIC_DIR`
 defaults to `./music` inside the checkout, so the stack comes up either way — point it at your real
 library before requesting songs, or they land in the local folder.
@@ -80,7 +85,7 @@ Back the folder up; deleting it loses settings, history and forces the tools to 
 | Env | Default | Meaning |
 | --- | --- | --- |
 | `HERMES_IMAGE` | — | image to run (see below) |
-| `HERMES_PORT` | `3340` | host port (the app always listens on 3000) |
+| `HERMES_PORT` | `3340` | **host** port; the app itself always listens on 3000 inside the container |
 | `MUSIC_DIR` | `./music` | music library |
 | `HERMES_DATA_DIR` | `./data` | state + tools |
 | `HM_VERSION` | image version | version string in the UI and User-Agent |
@@ -128,8 +133,28 @@ HERMES_IMAGE=hermes-music:dev docker compose up -d
 
 - The request page has **no login by design** — guests are supposed to use it. Only the admin/config
   area is protected, by a PIN you set in Config.
-- The app serves plain HTTP on 3000. For access outside the LAN, put Caddy/nginx in front with TLS.
+- The app serves plain HTTP on 3000 inside the container (published as `HERMES_PORT`). For
+  access outside the LAN, put Caddy/nginx in front with TLS.
 - Tokens are stored in `/data/config.json`; treat that folder as sensitive.
+
+## Troubleshooting
+
+- **`http://localhost:3000` doesn't answer, `:3340` does.** Working as designed — 3000 is the
+  container's internal port. Use `HERMES_PORT` (default 3340) on the host, or set
+  `HERMES_PORT=3000` to publish on 3000.
+- **`failed to connect to the docker API at unix:///var/run/docker.sock`.** The Docker daemon isn't
+  running or you lack socket access:
+  ```bash
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"    # then log out/in, or `newgrp docker`
+  ```
+- **`permission denied` on the socket after `usermod`.** The group is set but the shell predates it —
+  open a new terminal.
+- **The Worker line says tools aren't ready yet.** First start downloads ffmpeg, yt-dlp and Claude
+  Code into `/data/tools`. `docker compose logs -f` shows progress; no account or apt packages needed.
+- **Downloads land in the checkout instead of the library.** `MUSIC_DIR` wasn't set in `.env`.
+- **Songs download but the player doesn't see them.** Point Navidrome/Jellyfin at the same
+  `MUSIC_DIR`, make it writable by uid 1000, and trigger a library rescan.
 
 ## Layout
 
