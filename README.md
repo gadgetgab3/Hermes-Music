@@ -2,9 +2,9 @@
 
 [![Docker image](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml)
 
-A song request page for your household. Anyone on the network types a song, album or artist, and
+A song request page that connects to sour player. Anyone on the network/tailscale types a song, album or artist, and
 Hermes identifies it, downloads it with `yt-dlp` and drops it into your music folder, so Navidrome,
-Jellyfin or Plex picks it up.
+Jellyfin, etc picks it up.
 
 This repository runs the [Umbrel Hermes Music app](https://github.com/Urmomnumber1/hermes-umbrel-store)
 as a plain Docker container — **no umbrelOS required**. The image contains only the app; `ffmpeg`,
