@@ -1,0 +1,61 @@
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      hermes_version:
+        description: "Hermes app version (e.g. 3.17.3)"
+        required: true
+        default: "3.17.3"
+      hermes_commit:
+        description: "Commit SHA in the app repo to build from"
+        required: true
+        default: "8f4520da2760d2dac3ec129440cf144a6a459eb5"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ghcr.io requires a lowercase repository name
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            HERMES_VERSION=${{ github.event.inputs.hermes_version || '3.17.3' }}
+            HERMES_COMMIT=${{ github.event.inputs.hermes_commit || '8f4520da2760d2dac3ec129440cf144a6a459eb5' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

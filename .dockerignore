@@ -1,0 +1,8 @@
+# Never bake user data or a local checkout into the image.
+data/
+music/
+downtify/
+.env
+.git/
+.github/
+*.log

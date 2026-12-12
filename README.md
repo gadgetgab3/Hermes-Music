@@ -1,2 +1,148 @@
-# Hermes-Music
-Just need this for stuff
+# Hermes Music (Docker)
+
+[![Docker image](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/gadgetgab3/Hermes-Music/actions/workflows/docker-publish.yml)
+
+A song request page for your household. Anyone on the network types a song, album or artist, and
+Hermes identifies it, downloads it with `yt-dlp` and drops it into your music folder, so Navidrome,
+Jellyfin or Plex picks it up.
+
+This repository runs the [Umbrel Hermes Music app](https://github.com/Urmomnumber1/hermes-umbrel-store)
+as a plain Docker container — **no umbrelOS required**. The image contains only the app; `ffmpeg`,
+`ffprobe`, `yt-dlp` and Claude Code are downloaded once into `/data/tools` on first start.
+
+## Quick start
+
+```bash
+git clone https://github.com/gadgetgab3/Hermes-Music.git
+cd hermes-music
+
+cp .env.example .env      # set MUSIC_DIR to your library, then HERMES_IMAGE
+docker compose up -d
+docker compose logs -f    # wait for "Hermes Music on 3000"
+```
+
+Open <http://localhost:3340>, go to **Config**, pick a model, set a PIN.
+
+### Without compose
+
+```bash
+docker run -d --name hermes-music --restart unless-stopped \
+  -p 3340:3000 \
+  -v "$PWD/data:/data" \
+  -v /path/to/music:/music \
+  --add-host host.docker.internal:host-gateway \
+  ghcr.io/gadgetgab3/hermes-music:latest
+```
+
+`-u 0` is implied (the app must start as root; it drops to uid 1000 by itself).
+
+## Choosing a model
+
+The app needs something to identify songs. Both options are set in **Config**:
+
+- **Claude Code** — on any computer with Claude Code, run `claude setup-token`, paste the token.
+  Uses your Claude subscription.
+- **Local model** — an OpenAI-compatible server: Ollama, llama.cpp, LM Studio. If Ollama runs on
+  the Docker host, use `http://host.docker.internal:11434/v1` (already wired up via `extra_hosts`);
+  if it's another container, use its service name.
+
+## Your music library
+
+Set `MUSIC_DIR` in `.env`. Point it at the folder Navidrome/Jellyfin already reads and new downloads
+appear there immediately.
+
+`start.sh` runs `chown -R 1000:1000` over `/music` (in the background) so the app can write into
+existing artist folders. Don't point `MUSIC_DIR` at a folder where that would be unwelcome, and
+give the app write access:
+
+```bash
+sudo chown -R 1000:1000 /path/to/music   # once, if existing files are owned by someone else
+```
+
+## Configuration
+
+Everything lives in `/data` (`HERMES_DATA_DIR`, default `./data`):
+
+| Path | What |
+| --- | --- |
+| `config.json` | settings, tokens, PIN (secrets encrypted at rest) |
+| `requests.json`, `*.json` | queue and history |
+| `tools/` | downloaded ffmpeg, yt-dlp, Claude Code, uv |
+| `staging/`, `video-cache/`, `sour-web/` | working space |
+| `yt-cookies.txt` | optional cookies if YouTube asks for a login |
+
+Back the folder up; deleting it loses settings, history and forces the tools to be re-downloaded.
+
+| Env | Default | Meaning |
+| --- | --- | --- |
+| `HERMES_IMAGE` | — | image to run (see below) |
+| `HERMES_PORT` | `3340` | host port (the app always listens on 3000) |
+| `MUSIC_DIR` | `./music` | music library |
+| `HERMES_DATA_DIR` | `./data` | state + tools |
+| `HM_VERSION` | image version | version string in the UI and User-Agent |
+| `NAVIDROME_URL` | — | optional, prefills the Navidrome address |
+| `TZ` | `UTC` | container timezone |
+
+## Updating
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+App state survives updates. A newer app version normally needs nothing from you: the image already
+contains the code.
+
+## Releasing a new app version
+
+The code is not vendored. The `Dockerfile` fetches `anjalo-hermes/requests-app` from the app repo at
+a pinned commit, so a release is two edits:
+
+1. `Dockerfile`: bump `HERMES_VERSION` and `HERMES_COMMIT` defaults.
+2. `.github/workflows/docker-publish.yml`: same two defaults in the `workflow_dispatch` inputs
+   (they exist so you can also build an arbitrary version from the Actions tab).
+
+Then tag and push:
+
+```bash
+git commit -am "Hermes Music 3.18.0"
+git tag v3.18.0
+git push origin main --tags
+```
+
+Actions builds `ghcr.io/<owner>/hermes-music:3.18.0`, `:3.18` and `:latest`.
+For `workflow_dispatch`, fill in the version and commit SHA and run the workflow.
+
+## Building locally
+
+```bash
+docker build -t hermes-music:dev .
+HERMES_IMAGE=hermes-music:dev docker compose up -d
+```
+
+## Security notes
+
+- The request page has **no login by design** — guests are supposed to use it. Only the admin/config
+  area is protected, by a PIN you set in Config.
+- The app serves plain HTTP on 3000. For access outside the LAN, put Caddy/nginx in front with TLS.
+- Tokens are stored in `/data/config.json`; treat that folder as sensitive.
+
+## Layout
+
+```
+Dockerfile                 # builds the image, app code fetched at build time
+docker-compose.yml         # what users run
+.env.example               # copy to .env
+.github/workflows/         # build & push to GHCR
+```
+
+`app_proxy`, the `${APP_DATA_DIR}`/`${UMBREL_ROOT}` paths and the "re-download the code on start"
+snippet from the umbrel app store are umbrelOS plumbing and are replaced here by a port mapping,
+ordinary bind mounts, and a plain build.
+
+## Credits & license
+
+Hermes Music is by the Hermes authors — see the
+[app store repo](https://github.com/Urmomnumber1/hermes-umbrel-store) and
+[this fork](https://github.com/Alobinae/hermes-umbrel-store). This packaging is distributed under
+the **GNU GPL v3** (see [LICENSE](LICENSE)), matching the app it runs.
